@@ -24,6 +24,7 @@ export type Database = {
           trigger_note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           log_date: string
@@ -61,6 +62,7 @@ export type Database = {
           sort: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           created_at?: string
@@ -89,6 +91,7 @@ export type Database = {
           total_pages: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           author?: string | null
@@ -126,6 +129,7 @@ export type Database = {
           user_id: string
           workout_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -186,6 +190,7 @@ export type Database = {
           user_id: string
           why: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_date?: string
@@ -219,6 +224,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           actual_end?: string | null
           actual_start?: string | null
@@ -259,6 +265,7 @@ export type Database = {
           user_id: string
           value: number | null
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           habit_id: string
@@ -305,6 +312,7 @@ export type Database = {
           weekdays: number[]
           weekly_target: number | null
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           created_at?: string
@@ -352,6 +360,7 @@ export type Database = {
           surah: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ayahs?: number
           end_ayah?: number | null
@@ -383,6 +392,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           connected_at?: string | null
           id?: string
@@ -413,6 +423,7 @@ export type Database = {
           went_well: string | null
           went_wrong: string | null
         }
+        ComputedFields: never
         Insert: {
           biggest_distraction?: string | null
           change_tomorrow?: string | null
@@ -446,6 +457,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           limit_id: string
@@ -482,6 +494,7 @@ export type Database = {
           sort: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           created_at?: string
@@ -508,6 +521,7 @@ export type Database = {
           display_name: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -530,6 +544,7 @@ export type Database = {
           pages: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           created_at?: string
@@ -568,6 +583,7 @@ export type Database = {
           sort: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           baseline_value?: string | null
           challenge_id: string
@@ -610,6 +626,7 @@ export type Database = {
           topic_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_minutes: number
@@ -662,6 +679,7 @@ export type Database = {
           sort: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           color?: string | null
@@ -692,6 +710,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
@@ -725,6 +744,7 @@ export type Database = {
           subject_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           id?: string
@@ -764,6 +784,7 @@ export type Database = {
           user_id: string
           workout_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           id?: string
@@ -805,6 +826,7 @@ export type Database = {
           weekday: number
           workout_id: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           user_id?: string
@@ -838,6 +860,7 @@ export type Database = {
           user_id: string
           workout_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           created_at?: string
@@ -879,6 +902,7 @@ export type Database = {
           value: number
           weight: number | null
         }
+        ComputedFields: never
         Insert: {
           exercise_id: string
           id?: string
@@ -927,6 +951,7 @@ export type Database = {
           tracking: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           created_at?: string
@@ -954,7 +979,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      seed_defaults: { Args: never; Returns: boolean }
+      seed_defaults: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
