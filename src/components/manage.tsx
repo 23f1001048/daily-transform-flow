@@ -96,8 +96,10 @@ export function HabitManager() {
 type Field = { key: string; label: string; type?: "number" | "text"; width?: string };
 type NamedRow = { id: string; archived: boolean; [k: string]: unknown };
 
-export function ListManager({ title, table, nameKey = "name", fields = [], order = "sort", extraInsert = {}, hint }: {
+export function ListManager({ title, table, nameKey = "name", fields = [], order = "sort", extraInsert = {}, hint, pausable = false }: {
   title: string; table: TableName; nameKey?: string; fields?: Field[]; order?: string; extraInsert?: Record<string, unknown>; hint?: string;
+  /** Show Active/Paused wording instead of Archive/Restore (same archived flag, history kept). */
+  pausable?: boolean;
 }) {
   const rows = useRows<NamedRow>(table, (b) => b.order("archived").order(order), ["manage"]);
   const { insert, update } = useCrud(table);
@@ -113,7 +115,7 @@ export function ListManager({ title, table, nameKey = "name", fields = [], order
       {hint && <p className="-mt-1 mb-3 text-xs text-muted-foreground">{hint}</p>}
       <ul className="divide-y">
         {(rows.data ?? []).map((r) => (
-          <li key={r.id} className={cn("flex flex-wrap items-center gap-2 py-2", r.archived && "opacity-50")}>
+          <li key={r.id} className={cn("flex flex-wrap items-center gap-2 py-2", r.archived && (pausable ? "opacity-70" : "opacity-50"))}>
             {editing === r.id ? (
               <form className="flex flex-1 flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); update.mutate({ id: r.id, ...toRow(edit) }, { onSuccess: () => setEditing(null) }); }}>
                 {all.map((f) => <Input key={f.key} className={cn("h-8", f.width ?? "flex-1")} type={f.type ?? "text"} placeholder={f.label} value={edit[f.key] ?? ""} onChange={(e) => setEdit({ ...edit, [f.key]: e.target.value })} />)}
@@ -123,10 +125,15 @@ export function ListManager({ title, table, nameKey = "name", fields = [], order
               <>
                 <div className="flex-1">
                   <p className="text-sm font-medium">{String(r[nameKey] ?? "")}</p>
-                  {fields.length > 0 && <p className="text-xs text-muted-foreground">{fields.map((f) => r[f.key] != null && r[f.key] !== "" ? `${f.label}: ${String(r[f.key])}` : null).filter(Boolean).join(" · ")}{r.archived ? " · archived" : ""}</p>}
+                  {fields.length > 0 && <p className="text-xs text-muted-foreground">{fields.map((f) => r[f.key] != null && r[f.key] !== "" ? `${f.label}: ${String(r[f.key])}` : null).filter(Boolean).join(" · ")}{r.archived && !pausable ? " · archived" : ""}</p>}
                 </div>
+                {pausable && <span className={cn("rounded-full border px-2 py-0.5 text-[11px]", r.archived ? "text-muted-foreground" : "border-success/40 text-success")}>{r.archived ? "Paused" : "Active"}</span>}
                 <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r.id); setEdit(Object.fromEntries(all.map((f) => [f.key, r[f.key] == null ? "" : String(r[f.key])]))); }}><Pencil className="h-4 w-4" /></Button>
-                <Button size="icon" variant="ghost" aria-label={r.archived ? "Restore" : "Archive"} onClick={() => update.mutate({ id: r.id, archived: !r.archived })}>{r.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
+                {pausable ? (
+                  <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => update.mutate({ id: r.id, archived: !r.archived })}>{r.archived ? "Resume" : "Pause"}</Button>
+                ) : (
+                  <Button size="icon" variant="ghost" aria-label={r.archived ? "Restore" : "Archive"} onClick={() => update.mutate({ id: r.id, archived: !r.archived })}>{r.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
+                )}
               </>
             )}
           </li>
@@ -145,8 +152,8 @@ export function ListManager({ title, table, nameKey = "name", fields = [], order
   );
 }
 
-export const AbstainManager = () => <ListManager title="Abstain rules" table="abstinence_rules" hint="Complete avoidance. Log clean or incident daily — incidents never reset your challenge." />;
-export const LimitManager = () => <ListManager title="Usage limits" table="limits" fields={[{ key: "daily_limit_minutes", label: "Min/day", type: "number", width: "w-24" }]} hint="Controlled usage with a daily minute budget." />;
+export const AbstainManager = () => <ListManager title="Abstain rules" table="abstinence_rules" pausable hint="Complete avoidance. Log clean or incident daily — incidents never reset your challenge. Paused rules keep their history." />;
+export const LimitManager = () => <ListManager title="Usage limits" table="limits" fields={[{ key: "daily_limit_minutes", label: "Min/day", type: "number", width: "w-24" }]} pausable hint="Controlled usage with a daily minute budget. Pause a limit to stop tracking it — its settings and history are kept, and Resume brings it back." />;
 export const BookManager = () => <ListManager title="Books" table="books" nameKey="title" order="created_at" fields={[{ key: "author", label: "Author", width: "w-32" }, { key: "total_pages", label: "Pages", type: "number", width: "w-20" }]} />;
 
 /* ---------- Subjects & topics ---------- */

@@ -147,13 +147,14 @@ export function AbstainToday({ date }: { date: string }) {
 }
 
 /* ---------------- Limits ---------------- */
-export function LimitsToday({ date }: { date: string }) {
+export function LimitsToday({ date, hideWhenEmpty = false }: { date: string; hideWhenEmpty?: boolean }) {
   const limits = useRows<Limit>("limits", (b) => b.eq("archived", false).order("sort"));
   const logs = useRows<LimitLog>("limit_logs", (b) => b.eq("log_date", date), [date]);
   const { upsert } = useCrud("limit_logs");
+  if (hideWhenEmpty && limits.data && !limits.data.length) return null;
   return (
     <Panel title={<span className="flex items-center gap-2"><Timer className="h-4 w-4 text-warning" />Limits <span className="font-normal text-muted-foreground">· controlled usage</span></span>}>
-      {!limits.data?.length ? <Empty>No usage limits yet.</Empty> : (
+      {!limits.data?.length ? <Empty>No active limits. Paused limits can be resumed in the manager.</Empty> : (
         <ul className="space-y-3">
           {limits.data.map((l) => {
             const m = logs.data?.find((x) => x.limit_id === l.id)?.minutes ?? 0;

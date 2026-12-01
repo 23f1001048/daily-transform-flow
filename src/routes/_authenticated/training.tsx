@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Trash2, TrendingUp, Trophy } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, TrendingUp, Trophy } from "lucide-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDelete, deleteWithUndo } from "@/components/undo";
+import { isDate, parseSetValue } from "@/lib/validate";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -154,11 +157,11 @@ function ProgressiveLogger({ workout, date }: { workout: Workout; date: string }
 
   async function removeSession() {
     if (!current) return;
-    await db.from("workout_sets").delete().eq("session_id", current.id);
-    const { error } = await db.from("workout_sessions").delete().eq("id", current.id);
-    if (error) { toast.error(error.message); return; }
-    ["workout_sessions", "workout_sets"].forEach((t) => qc.invalidateQueries({ queryKey: [t] }));
-    toast.success("Session removed");
+    const mine = (setsQ.data ?? []).filter((x) => x.session_id === current.id);
+    await deleteWithUndo(qc, "Session", [
+      { table: "workout_sessions", rows: [current as unknown as Record<string, unknown>] },
+      { table: "workout_sets", rows: mine as unknown as Record<string, unknown>[] },
+    ]);
   }
 
   if (!exercises.length) return <Panel title={workout.name}><Empty>No exercises yet. Add some in the Workouts tab.</Empty></Panel>;
@@ -199,7 +202,7 @@ function ProgressiveLogger({ workout, date }: { workout: Workout; date: string }
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Session notes (optional)" />
         <div className="flex flex-wrap gap-2">
           <Button onClick={save} disabled={saving}>{saving ? "Saving…" : current ? "Update session" : "Save session"}</Button>
-          {current && <Button variant="ghost" className="text-destructive" onClick={removeSession}>Delete session</Button>}
+          {current && <ConfirmDelete trigger={<Button variant="ghost" className="text-destructive">Delete session</Button>} title="Delete this session?" description="Its sets are removed from history, personal bests and Progress. You can undo right after." onConfirm={removeSession} />}
         </div>
       </div>
     </Panel>
@@ -246,11 +249,107 @@ function HistoryTab() {
                 <div className="flex justify-between"><span className="font-medium">{w?.name ?? "Workout"}</span><span className="text-muted-foreground">{pretty(s.session_date)}</span></div>
                 {ss.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground tabular">{(exs.data ?? []).filter((e) => ss.some((x) => x.exercise_id === e.id)).map((e) => `${e.name}: ${ss.filter((x) => x.exercise_id === e.id).map((x) => x.value).join("/")}`).join(" · ")}</p>}
                 {s.notes && <p className="mt-0.5 text-xs italic text-muted-foreground">{s.notes}</p>}
+                <SessionActions session={s} sets={ss} exercises={exs.data ?? []} name={w?.name ?? "Workout"} />
               </li>
             );
           })}</ul>
         ) : <Empty>No sessions yet.</Empty>}
       </Panel>
+    </div>
+  );
+}
+
+type EditSet = { exercise_id: string; value: string; weight: string };
+
+function SessionActions({ session, sets, exercises, name }: { session: Session; sets: WSet[]; exercises: Exercise[]; name: string }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(session.session_date);
+  const [notes, setNotes] = useState(session.notes ?? "");
+  const [rows, setRows] = useState<EditSet[]>([]);
+  const [saving, setSaving] = useState(false);
+  const exIds = Array.from(new Set(sets.map((x) => x.exercise_id)));
+  const exList = exercises.filter((e) => exIds.includes(e.id));
+
+  function openEditor() {
+    setDate(session.session_date);
+    setNotes(session.notes ?? "");
+    setRows(sets.map((x) => ({ exercise_id: x.exercise_id, value: String(x.value), weight: x.weight != null ? String(x.weight) : "" })));
+    setOpen(true);
+  }
+  const updRow = (i: number, k: "value" | "weight", v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+
+  async function save() {
+    if (!isDate(date)) { toast.error("Pick a valid date"); return; }
+    const parsed: { exercise_id: string; value: number; weight: number | null }[] = [];
+    for (const r of rows) {
+      const v = parseSetValue(r.value);
+      if (v === null) { toast.error("Each set needs a value of 0 or more (remove empty sets)"); return; }
+      const w = r.weight === "" ? null : parseSetValue(r.weight);
+      if (r.weight !== "" && w === null) { toast.error("Weight must be 0 or more"); return; }
+      parsed.push({ exercise_id: r.exercise_id, value: v, weight: w });
+    }
+    setSaving(true);
+    try {
+      const up = await db.from("workout_sessions").update({ session_date: date, notes: notes.trim() || null }).eq("id", session.id);
+      if (up.error) throw up.error;
+      if (sets.length) {
+        const del = await db.from("workout_sets").delete().eq("session_id", session.id);
+        if (del.error) throw del.error;
+      }
+      const counter: Record<string, number> = {};
+      const ins = parsed.map((p) => { counter[p.exercise_id] = (counter[p.exercise_id] ?? 0) + 1; return { session_id: session.id, exercise_id: p.exercise_id, set_number: counter[p.exercise_id], value: p.value, weight: p.weight }; });
+      if (ins.length) {
+        const r = await db.from("workout_sets").insert(ins);
+        if (r.error) throw r.error;
+      }
+      toast.success("Session updated");
+      setOpen(false);
+    } catch (e) {
+      toast.error((e as { message?: string }).message ?? "Could not save");
+    } finally {
+      ["workout_sessions", "workout_sets"].forEach((t) => qc.invalidateQueries({ queryKey: [t] }));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-1 flex gap-1">
+      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={openEditor}><Pencil className="mr-1 h-3 w-3" />Edit</Button>
+      <ConfirmDelete
+        trigger={<Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"><Trash2 className="mr-1 h-3 w-3" />Delete</Button>}
+        title={`Delete ${name} on ${pretty(session.session_date)}?`}
+        description="The session and its sets are removed from history, personal bests and Progress. You can undo right after."
+        onConfirm={() => deleteWithUndo(qc, "Session", [
+          { table: "workout_sessions", rows: [session as unknown as Record<string, unknown>] },
+          { table: "workout_sets", rows: sets as unknown as Record<string, unknown>[] },
+        ])}
+      />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Edit {name}</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <label className="block text-sm">Date<Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1" /></label>
+            {exList.map((ex) => (
+              <div key={ex.id} className="rounded-lg border p-3">
+                <p className="mb-2 text-sm font-medium">{ex.name} <span className="text-xs text-muted-foreground">({ex.unit ?? (ex.measurement === "time" ? "sec" : ex.measurement)})</span></p>
+                <div className="space-y-2">
+                  {rows.map((r, i) => r.exercise_id !== ex.id ? null : (
+                    <div key={i} className="flex items-center gap-2">
+                      <Input type="number" min={0} inputMode="decimal" className="w-24" value={r.value} onChange={(e) => updRow(i, "value", e.target.value)} aria-label={`${ex.name} value`} />
+                      {ex.measurement === "weight" && <Input type="number" min={0} inputMode="decimal" className="w-20" placeholder="kg" value={r.weight} onChange={(e) => updRow(i, "weight", e.target.value)} />}
+                      <Button size="icon" variant="ghost" aria-label="Remove set" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  ))}
+                  <Button size="sm" variant="ghost" onClick={() => setRows((x) => [...x, { exercise_id: ex.id, value: "", weight: "" }])}><Plus className="mr-1 h-3.5 w-3.5" />Add set</Button>
+                </div>
+              </div>
+            ))}
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Session notes (optional)" />
+          </div>
+          <DialogFooter><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

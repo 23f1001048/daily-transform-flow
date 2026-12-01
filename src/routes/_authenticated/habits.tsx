@@ -1,12 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { ConfirmDelete, deleteWithUndo } from "@/components/undo";
+import { isDate, parsePages } from "@/lib/validate";
+import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, DateNav, Dots, Stat, Empty } from "@/components/kit";
 import { HabitsToday, AbstainToday, LimitsToday, HifzQuick, ReadingQuick, isHabitDue } from "@/components/trackers";
 import { HabitManager, AbstainManager, LimitManager, BookManager } from "@/components/manage";
-import { useRows, useCrud, useOptions, sum, type Habit, type HabitLog, type AbstRule, type AbstLog, type Limit, type LimitLog, type HifzLog, type ReadingLog } from "@/lib/data";
+import { useRows, useCrud, useOptions, sum, type Habit, type HabitLog, type AbstRule, type AbstLog, type Limit, type LimitLog, type HifzLog, type ReadingLog, type Book } from "@/lib/data";
 import { lastNDays, pretty, shift, todayStr, weekStart } from "@/lib/dates";
 
 export const Route = createFileRoute("/_authenticated/habits")({
@@ -174,7 +179,6 @@ function HifzHistory() {
 function ReadingHistory() {
   const { books } = useOptions();
   const logs = useRows<ReadingLog>("reading_logs", (b) => b.order("log_date", { ascending: false }).order("created_at", { ascending: false }).limit(200), ["hist"]);
-  const { remove } = useCrud("reading_logs");
   const list = logs.data ?? [];
   const t = todayStr();
   const week = sum(list.filter((l) => l.log_date >= weekStart(t)).map((l) => l.pages));
@@ -203,16 +207,54 @@ function ReadingHistory() {
       <Panel title="Recent entries">
         {!list.length ? <Empty>No reading logged yet.</Empty> : (
           <ul className="divide-y">
-            {list.slice(0, 40).map((l) => (
-              <li key={l.id} className="flex items-center justify-between py-2 text-sm">
-                <span>{pretty(l.log_date, "MMM d")} · <span className="text-muted-foreground">{books.find((b) => b.id === l.book_id)?.title}</span></span>
-                <span className="flex items-center gap-2"><span className="tabular">{l.pages} p</span>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Delete" onClick={() => remove.mutate(l.id)}><Trash2 className="h-3.5 w-3.5" /></Button></span>
-              </li>
-            ))}
+            {list.slice(0, 40).map((l) => <ReadingEntry key={l.id} log={l} books={books} />)}
           </ul>
         )}
       </Panel>
     </>
+  );
+}
+
+function ReadingEntry({ log, books }: { log: ReadingLog; books: Book[] }) {
+  const qc = useQueryClient();
+  const { update } = useCrud("reading_logs");
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState({ date: log.log_date, book: log.book_id, pages: String(log.pages), note: log.note ?? "" });
+  const title = books.find((b) => b.id === log.book_id)?.title ?? "Book";
+  if (editing) {
+    return (
+      <li className="py-2">
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
+          e.preventDefault();
+          const pages = parsePages(f.pages);
+          if (pages === null) { toast.error("Pages must be a whole number of 1 or more"); return; }
+          if (!isDate(f.date)) { toast.error("Pick a valid date"); return; }
+          update.mutate({ id: log.id, log_date: f.date, book_id: f.book, pages, note: f.note.trim() || null }, { onSuccess: () => { setEditing(false); toast.success("Entry updated"); } });
+        }}>
+          <Input type="date" className="h-8 w-36" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Date" />
+          <select className="h-8 rounded-md border bg-card px-2 text-sm" value={f.book} onChange={(e) => setF({ ...f, book: e.target.value })} aria-label="Book">
+            {books.filter((b) => !b.archived || b.id === log.book_id).map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+          </select>
+          <Input type="number" min={1} step={1} inputMode="numeric" className="h-8 w-20" value={f.pages} onChange={(e) => setF({ ...f, pages: e.target.value })} aria-label="Pages" />
+          <Input className="h-8 min-w-32 flex-1" placeholder="Note (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <Button size="sm" type="submit" disabled={update.isPending}>Save</Button>
+          <Button size="sm" variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button>
+        </form>
+      </li>
+    );
+  }
+  return (
+    <li className="flex items-center justify-between py-2 text-sm">
+      <span>{pretty(log.log_date, "MMM d")} · <span className="text-muted-foreground">{title}</span>{log.note && <span className="ml-1 text-xs italic text-muted-foreground">— {log.note}</span>}</span>
+      <span className="flex items-center gap-1"><span className="tabular mr-1">{log.pages} p</span>
+        <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Edit entry" onClick={() => { setF({ date: log.log_date, book: log.book_id, pages: String(log.pages), note: log.note ?? "" }); setEditing(true); }}><Pencil className="h-3.5 w-3.5" /></Button>
+        <ConfirmDelete
+          trigger={<Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Delete entry"><Trash2 className="h-3.5 w-3.5" /></Button>}
+          title="Delete this reading entry?"
+          description={`${log.pages} pages of ${title} on ${pretty(log.log_date, "MMM d")}. The book itself stays. You can undo right after.`}
+          onConfirm={() => deleteWithUndo(qc, "Reading entry", [{ table: "reading_logs", rows: [log as unknown as Record<string, unknown>] }])}
+        />
+      </span>
+    </li>
   );
 }

@@ -197,7 +197,7 @@ function DayView({ date, events, isFuture, onAdd, onEdit, onRecord, onTask }: {
         <WorkoutToday date={date} />
         <HabitsToday date={date} compact />
         <div id="abstain"><AbstainToday date={date} /></div>
-        <LimitsToday date={date} />
+        <LimitsToday date={date} hideWhenEmpty />
         <StudyToday date={date} />
         <div id="hifz"><HifzQuick date={date} /></div>
         <div id="reading"><ReadingQuick date={date} /></div>

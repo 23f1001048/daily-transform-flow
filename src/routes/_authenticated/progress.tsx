@@ -58,13 +58,13 @@ function Page() {
   };
   // Abstain
   const abstDay = (d: string): Cell => {
-    const ls = aLogs.filter((l) => l.log_date === d);
+    const ls = aLogs.filter((l) => l.log_date === d && rules.some((x) => x.id === l.rule_id));
     if (!ls.length) return "none";
     return ls.some((l) => l.status === "incident") ? "bad" : ls.length >= rules.length ? "good" : "partial";
   };
   // Limits
   const limitDay = (d: string): Cell => {
-    const ls = lLogs.filter((l) => l.log_date === d);
+    const ls = lLogs.filter((l) => l.log_date === d && limits.some((x) => x.id === l.limit_id));
     if (!ls.length) return "none";
     return ls.every((l) => l.minutes <= (limits.find((x) => x.id === l.limit_id)?.daily_limit_minutes ?? Infinity)) ? "good" : "bad";
   };
@@ -76,8 +76,8 @@ function Page() {
 
   const rows: { label: string; fn: (d: string) => Cell }[] = [
     { label: "Habits", fn: habitDay },
-    { label: "Abstain", fn: abstDay },
-    { label: "Limits", fn: limitDay },
+    ...(rules.length ? [{ label: "Abstain", fn: abstDay }] : []),
+    ...(limits.length ? [{ label: "Limits", fn: limitDay }] : []),
     { label: "Workout", fn: (d) => (done.some((s) => s.session_date === d) ? "good" : "none") },
     { label: "Study", fn: (d) => (study.some((s) => s.session_date === d) ? "good" : "none") },
     { label: "Hifz", fn: (d) => (hifz.some((h) => h.log_date === d) ? "good" : "none") },
@@ -131,13 +131,13 @@ function Page() {
           <p className="mt-2 text-xs text-muted-foreground">Incidents are recorded honestly and never reset the challenge.</p>
         </Panel>
 
-        <Panel title="Limit compliance">
+        {limits.length > 0 && <Panel title="Limit compliance">
           {limits.map((li) => {
             const ls = lLogs.filter((l) => l.limit_id === li.id);
             const ok = ls.filter((l) => l.minutes <= li.daily_limit_minutes).length;
             return <Row key={li.id} label={`${li.name} (${li.daily_limit_minutes}m/day)`} value={`${ok}/${ls.length} within · avg ${ls.length ? Math.round(sum(ls.map((l) => l.minutes)) / ls.length) : 0}m`} ratio={ls.length ? ok / ls.length : 0} />;
           })}
-        </Panel>
+        </Panel>}
 
         <Panel title="Workouts">
           <div className="mb-3 grid grid-cols-2 gap-2"><Stat label="Sessions" value={done.length} /><Stat label="Per week" value={(done.length / pastWeeks).toFixed(1)} /></div>
