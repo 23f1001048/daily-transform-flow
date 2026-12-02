@@ -612,6 +612,79 @@ export type Database = {
           },
         ]
       }
+      roadmap_focus_items: {
+        Row: {
+          done: boolean
+          id: string
+          phase_id: string
+          sort: number
+          text: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          done?: boolean
+          id?: string
+          phase_id: string
+          sort?: number
+          text: string
+          user_id?: string
+        }
+        Update: {
+          done?: boolean
+          id?: string
+          phase_id?: string
+          sort?: number
+          text?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roadmap_focus_items_phase_id_fkey"
+            columns: ["phase_id"]
+            isOneToOne: false
+            referencedRelation: "roadmap_phases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roadmap_phases: {
+        Row: {
+          created_at: string
+          end_day: number
+          id: string
+          notes: string | null
+          purpose: string | null
+          sort: number
+          start_day: number
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_day: number
+          id?: string
+          notes?: string | null
+          purpose?: string | null
+          sort?: number
+          start_day: number
+          title: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          end_day?: number
+          id?: string
+          notes?: string | null
+          purpose?: string | null
+          sort?: number
+          start_day?: number
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       study_sessions: {
         Row: {
           created_at: string
@@ -980,6 +1053,7 @@ export type Database = {
     }
     Functions: {
       seed_defaults: { Args: Record<PropertyKey, never>; Returns: boolean }
+      seed_roadmap: { Args: { _restore?: boolean }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

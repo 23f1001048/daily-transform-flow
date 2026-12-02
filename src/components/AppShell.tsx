@@ -1,7 +1,7 @@
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { CalendarDays, Repeat, Dumbbell, BookOpen, LineChart, NotebookPen, Settings, LogOut } from "lucide-react";
+import { CalendarDays, Repeat, Dumbbell, BookOpen, LineChart, NotebookPen, Settings, LogOut, Map } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useChallenge } from "@/lib/data";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,9 @@ export function AppShell() {
           ))}
         </nav>
         <div className="flex flex-col gap-1 border-t pt-4">
+          <Link to="/roadmap" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/75 hover:bg-sidebar-accent" activeProps={{ className: "!bg-sidebar-accent !text-sidebar-foreground" }}>
+            <Map className="h-4 w-4" />Roadmap
+          </Link>
           <Link to="/settings" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/75 hover:bg-sidebar-accent" activeProps={{ className: "!bg-sidebar-accent !text-sidebar-foreground" }}>
             <Settings className="h-4 w-4" />Settings
           </Link>
@@ -71,7 +74,10 @@ export function AppShell() {
           <p className="font-display text-lg leading-none">{challenge?.title ?? "30-Day Transformation"}</p>
           <p className="mt-1 text-xs text-muted-foreground">{rawDay < 1 ? `Starts in ${1 - rawDay} days` : `Day ${day} of ${length}`}</p>
         </div>
+        <div className="flex items-center">
+        <Link to="/roadmap" aria-label="Roadmap" className="rounded-full p-2 text-muted-foreground hover:bg-muted"><Map className="h-5 w-5" /></Link>
         <Link to="/settings" aria-label="Settings" className="rounded-full p-2 text-muted-foreground hover:bg-muted"><Settings className="h-5 w-5" /></Link>
+        </div>
       </header>
 
       <main className="pb-28 md:pb-10 md:pl-64">

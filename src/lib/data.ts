@@ -12,7 +12,7 @@ export type TableName =
   | "challenges" | "review_metrics" | "habits" | "habit_logs" | "abstinence_rules" | "abstinence_logs"
   | "limits" | "limit_logs" | "workouts" | "workout_exercises" | "workout_schedule" | "workout_sessions"
   | "workout_sets" | "subjects" | "topics" | "study_sessions" | "hifz_logs" | "books" | "reading_logs"
-  | "calendar_events" | "event_actuals" | "tasks" | "journal_entries" | "integrations";
+  | "calendar_events" | "event_actuals" | "tasks" | "journal_entries" | "integrations" | "roadmap_phases" | "roadmap_focus_items";
 
 export type Challenge = Tables<"challenges">;
 export type Habit = Tables<"habits">;
@@ -37,6 +37,8 @@ export type EventActual = Tables<"event_actuals">;
 export type Task = Tables<"tasks">;
 export type Journal = Tables<"journal_entries">;
 export type Metric = Tables<"review_metrics">;
+export type RoadmapPhase = Tables<"roadmap_phases">;
+export type FocusItem = Tables<"roadmap_focus_items">;
 
 type Builder = (q: any) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
