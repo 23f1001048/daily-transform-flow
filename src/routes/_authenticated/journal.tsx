@@ -66,12 +66,12 @@ function Page() {
         <Panel title={`Entries (${entries.length})`}>
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries…" className="mb-3" />
           {results.length ? (
-            <ul className="max-h-[60vh] space-y-1 overflow-auto">{results.map((e) => (
-              <li key={e.id}>
-                <button onClick={() => setDate(e.entry_date)} className={cn("w-full rounded-md px-2 py-2 text-left text-sm hover:bg-muted", e.entry_date === date && "bg-muted")}>
+            <ul className="flex max-h-[60vh] flex-col justify-start gap-3 overflow-auto">{results.map((e) => (
+              <li key={e.id} className="shrink-0">
+                <Button variant="ghost" onClick={() => setDate(e.entry_date)} className={cn("block h-auto w-full whitespace-normal rounded-md px-2 py-2 text-left text-sm font-normal hover:bg-muted", e.entry_date === date && "bg-muted")}>
                   <p className="font-medium">{pretty(e.entry_date)}</p>
                   <p className="line-clamp-2 text-xs text-muted-foreground">{e.content || e.went_well || e.change_tomorrow || "—"}</p>
-                </button>
+                </Button>
               </li>
             ))}</ul>
           ) : <Empty>{search ? "No matches." : "No entries yet."}</Empty>}
