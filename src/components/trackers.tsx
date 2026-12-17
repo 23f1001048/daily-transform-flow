@@ -206,22 +206,22 @@ export function HifzQuick({ date }: { date: string }) {
 /* ---------------- Reading ---------------- */
 export function ReadingQuick({ date }: { date: string }) {
   const { books } = useOptions();
-  const active = books.filter((b) => !b.archived);
+  const active = books.filter((b) => !b.archived && !b.completed_on);
   const logs = useRows<ReadingLog>("reading_logs", (b) => b.eq("log_date", date), [date]);
   const { insert } = useCrud("reading_logs");
   const [book, setBook] = useState("");
   const [pages, setPages] = useState("");
   const total = sum((logs.data ?? []).map((l) => l.pages));
-  const bookId = book || active[0]?.id || "";
+  const bookId = active.some((b) => b.id === book) ? book : active[0]?.id || "";
   return (
     <Panel title="Reading" action={<span className="text-xs text-muted-foreground">{total} pages today</span>}>
-      {!active.length ? <Empty>Add a book in Habits → Reading.</Empty> : (
+      {!active.length ? <Empty>No active books. Add one or reopen a completed book in Habits → Reading.</Empty> : (
         <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
           e.preventDefault();
           if (!pages) return;
           insert.mutate({ book_id: bookId, log_date: date, pages: Number(pages) }, { onSuccess: () => { setPages(""); toast.success("Reading logged"); } });
         }}>
-          <select value={bookId} onChange={(e) => setBook(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border bg-card px-2 text-sm">
+          <select aria-label="Reading book" value={bookId} onChange={(e) => setBook(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border bg-card px-2 text-sm">
             {active.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
           </select>
           <Input inputMode="numeric" placeholder="Pages" value={pages} onChange={(e) => setPages(e.target.value.replace(/\D/g, ""))} className="h-9 w-20 text-center" />

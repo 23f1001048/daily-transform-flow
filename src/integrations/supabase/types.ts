@@ -85,6 +85,7 @@ export type Database = {
         Row: {
           archived: boolean
           author: string | null
+          completed_on: string | null
           created_at: string
           id: string
           title: string
@@ -95,6 +96,7 @@ export type Database = {
         Insert: {
           archived?: boolean
           author?: string | null
+          completed_on?: string | null
           created_at?: string
           id?: string
           title: string
@@ -104,6 +106,7 @@ export type Database = {
         Update: {
           archived?: boolean
           author?: string | null
+          completed_on?: string | null
           created_at?: string
           id?: string
           title?: string

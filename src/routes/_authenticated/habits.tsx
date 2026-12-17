@@ -233,7 +233,7 @@ function ReadingEntry({ log, books }: { log: ReadingLog; books: Book[] }) {
         }}>
           <Input type="date" className="h-8 w-36" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-label="Date" />
           <select className="h-8 rounded-md border bg-card px-2 text-sm" value={f.book} onChange={(e) => setF({ ...f, book: e.target.value })} aria-label="Book">
-            {books.filter((b) => !b.archived || b.id === log.book_id).map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+            {books.filter((b) => (!b.archived && !b.completed_on) || b.id === log.book_id).map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
           </select>
           <Input type="number" min={1} step={1} inputMode="numeric" className="h-8 w-20" value={f.pages} onChange={(e) => setF({ ...f, pages: e.target.value })} aria-label="Pages" />
           <Input className="h-8 min-w-32 flex-1" placeholder="Note (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />

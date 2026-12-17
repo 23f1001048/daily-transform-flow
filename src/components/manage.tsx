@@ -154,7 +154,7 @@ export function ListManager({ title, table, nameKey = "name", fields = [], order
 
 export const AbstainManager = () => <ListManager title="Abstain rules" table="abstinence_rules" pausable hint="Complete avoidance. Log clean or incident daily — incidents never reset your challenge. Paused rules keep their history." />;
 export const LimitManager = () => <ListManager title="Usage limits" table="limits" fields={[{ key: "daily_limit_minutes", label: "Min/day", type: "number", width: "w-24" }]} pausable hint="Controlled usage with a daily minute budget. Pause a limit to stop tracking it — its settings and history are kept, and Resume brings it back." />;
-export const BookManager = () => <ListManager title="Books" table="books" nameKey="title" order="created_at" fields={[{ key: "author", label: "Author", width: "w-32" }, { key: "total_pages", label: "Pages", type: "number", width: "w-20" }]} />;
+export { BookManager } from "@/components/book-manager";
 
 /* ---------- Subjects & topics ---------- */
 export function SubjectManager() {
