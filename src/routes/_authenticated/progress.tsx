@@ -94,7 +94,7 @@ function Page() {
   return (
     <>
       <PageHeader title="Progress" subtitle={`${pretty(start)} – ${pretty(end)} · each area measured on its own`} />
-      <Panel title="30-day heatmap" className="mb-4">
+      <Panel title={`${length}-day heatmap`} className="mb-4">
         <div className="overflow-x-auto">
           <table className="text-xs">
             <tbody>
