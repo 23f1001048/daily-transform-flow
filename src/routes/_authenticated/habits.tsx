@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, DateNav, Dots, Stat, Empty } from "@/components/kit";
 import { HabitsToday, AbstainToday, LimitsToday, HifzQuick, ReadingQuick, isHabitDue } from "@/components/trackers";
 import { HabitManager, AbstainManager, LimitManager, BookManager } from "@/components/manage";
-import { useRows, useCrud, useOptions, sum, type Habit, type HabitLog, type AbstRule, type AbstLog, type Limit, type LimitLog, type HifzLog, type ReadingLog, type Book } from "@/lib/data";
+import { useRows, useCrud, useOptions, useChallenge, sum, type Habit, type HabitLog, type AbstRule, type AbstLog, type Limit, type LimitLog, type HifzLog, type ReadingLog, type Book } from "@/lib/data";
+import { consistencyPeriod, habitConsistencyLabel, inConsistencyPeriod } from "@/lib/consistency";
 import { lastNDays, pretty, shift, todayStr, weekStart } from "@/lib/dates";
 
 export const Route = createFileRoute("/_authenticated/habits")({
@@ -21,6 +22,8 @@ export const Route = createFileRoute("/_authenticated/habits")({
       { name: "description", content: "Habits, abstain rules, usage limits, Hifz and reading." },
       { property: "og:title", content: "Habits & Routines — 30-Day Transformation" },
       { property: "og:description", content: "Track habits, distractions, Hifz and reading day by day." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: HabitsPage,
@@ -61,12 +64,17 @@ function HabitsPage() {
   );
 }
 
-const D30 = () => lastNDays(30);
+function useConsistencyPeriod() {
+  const { challenge, length } = useChallenge();
+  const today = todayStr();
+  const start = challenge?.start_date ?? today;
+  return consistencyPeriod(start, challenge?.end_date ?? shift(start, length - 1), today);
+}
 
 function HabitConsistency() {
-  const days = D30();
+  const period = useConsistencyPeriod();
   const habits = useRows<Habit>("habits", (b) => b.eq("archived", false).order("sort"));
-  const logs = useRows<HabitLog>("habit_logs", (b) => b.gte("log_date", days[0]), ["30d"]);
+  const logs = useRows<HabitLog>("habit_logs", (b) => b.gte("log_date", period.queryStart).lte("log_date", period.queryEnd), ["consistency", period.start, period.end, period.queryStart, period.queryEnd]);
   const week = lastNDays(7);
   return (
     <Panel title="Consistency">
@@ -74,17 +82,10 @@ function HabitConsistency() {
         <ul className="space-y-3">
           {habits.data.map((h) => {
             const done = new Set((logs.data ?? []).filter((l) => l.habit_id === h.id && l.completed).map((l) => l.log_date));
-            let monthPct: string;
-            if (h.frequency_type === "weekly_target") {
-              const thisWeek = [...done].filter((d) => d >= weekStart(todayStr())).length;
-              monthPct = `${thisWeek}/${h.weekly_target ?? 1} this week · ${done.size} in 30d`;
-            } else {
-              const due = days.filter((d) => isHabitDue(h, d)).length || 1;
-              monthPct = `${Math.round((done.size / due) * 100)}% of due days (30d)`;
-            }
+            const consistency = habitConsistencyLabel(period.days, [...done], (d) => isHabitDue(h, d), h.frequency_type === "weekly_target" ? h.weekly_target ?? 1 : null, todayStr());
             return (
               <li key={h.id} className="flex items-center justify-between gap-3">
-                <div><p className="text-sm font-medium">{h.name}</p><p className="text-xs text-muted-foreground">{monthPct}</p></div>
+                <div><p className="text-sm font-medium">{h.name}</p><p className="text-xs text-muted-foreground">{consistency}</p></div>
                 <Dots values={week.map((d) => (done.has(d) ? "done" : isHabitDue(h, d) && h.frequency_type !== "weekly_target" ? "miss" : "none"))} />
               </li>
             );
@@ -97,21 +98,22 @@ function HabitConsistency() {
 }
 
 function AbstainConsistency() {
-  const days = D30();
+  const period = useConsistencyPeriod();
   const rules = useRows<AbstRule>("abstinence_rules", (b) => b.eq("archived", false).order("sort"));
-  const logs = useRows<AbstLog>("abstinence_logs", (b) => b.gte("log_date", days[0]), ["30d"]);
+  const logs = useRows<AbstLog>("abstinence_logs", (b) => b.gte("log_date", period.queryStart).lte("log_date", period.queryEnd), ["consistency", period.start, period.end, period.queryStart, period.queryEnd]);
   const week = lastNDays(7);
   return (
-    <Panel title="Last 30 days">
+    <Panel title={`${period.length}-day challenge consistency`}>
       <ul className="space-y-3">
         {(rules.data ?? []).map((r) => {
-          const mine = (logs.data ?? []).filter((l) => l.rule_id === r.id);
+          const all = (logs.data ?? []).filter((l) => l.rule_id === r.id);
+          const mine = inConsistencyPeriod(all, period.start, period.end);
           const clean = mine.filter((l) => l.status === "clean").length;
           const inc = mine.filter((l) => l.status === "incident").length;
           return (
             <li key={r.id} className="flex items-center justify-between gap-3">
-              <div><p className="text-sm font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{clean} clean · {inc} incident{inc === 1 ? "" : "s"} · {30 - clean - inc} unlogged</p></div>
-              <Dots values={week.map((d) => { const s = mine.find((l) => l.log_date === d)?.status; return s === "clean" ? "done" : s === "incident" ? "bad" : "none"; })} />
+              <div><p className="text-sm font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{clean} clean · {inc} incident{inc === 1 ? "" : "s"} · {period.length - clean - inc} unlogged</p></div>
+              <Dots values={week.map((d) => { const s = all.find((l) => l.log_date === d)?.status; return s === "clean" ? "done" : s === "incident" ? "bad" : "none"; })} />
             </li>
           );
         })}
@@ -121,21 +123,22 @@ function AbstainConsistency() {
 }
 
 function LimitConsistency() {
-  const days = D30();
+  const period = useConsistencyPeriod();
   const limits = useRows<Limit>("limits", (b) => b.eq("archived", false).order("sort"));
-  const logs = useRows<LimitLog>("limit_logs", (b) => b.gte("log_date", days[0]), ["30d"]);
+  const logs = useRows<LimitLog>("limit_logs", (b) => b.gte("log_date", period.queryStart).lte("log_date", period.queryEnd), ["consistency", period.start, period.end, period.queryStart, period.queryEnd]);
   const week = lastNDays(7);
   return (
-    <Panel title="Last 30 days">
+    <Panel title={`${period.length}-day challenge consistency`}>
       <ul className="space-y-3">
         {(limits.data ?? []).map((l) => {
-          const mine = (logs.data ?? []).filter((x) => x.limit_id === l.id);
+          const all = (logs.data ?? []).filter((x) => x.limit_id === l.id);
+          const mine = inConsistencyPeriod(all, period.start, period.end);
           const within = mine.filter((x) => x.minutes <= l.daily_limit_minutes).length;
           const avg = mine.length ? Math.round(sum(mine.map((x) => x.minutes)) / mine.length) : 0;
           return (
             <li key={l.id} className="flex items-center justify-between gap-3">
               <div><p className="text-sm font-medium">{l.name}</p><p className="text-xs text-muted-foreground">Within limit {within}/{mine.length} logged days · avg {avg} min</p></div>
-              <Dots values={week.map((d) => { const x = mine.find((m) => m.log_date === d); return !x ? "none" : x.minutes <= l.daily_limit_minutes ? "done" : "bad"; })} />
+              <Dots values={week.map((d) => { const x = all.find((m) => m.log_date === d); return !x ? "none" : x.minutes <= l.daily_limit_minutes ? "done" : "bad"; })} />
             </li>
           );
         })}
